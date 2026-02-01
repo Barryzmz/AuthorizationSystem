@@ -12,6 +12,7 @@
 
   <ItemGroup>
     <ProjectReference Include="..\AuthorizationSystem.Application\AuthorizationSystem.Application.csproj" />
+    <ProjectReference Include="..\AuthorizationSystem.Infrastructure\AuthorizationSystem.Infrastructure.csproj" />
   </ItemGroup>
 
 </Project>
