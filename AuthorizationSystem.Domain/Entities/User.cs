@@ -18,7 +18,7 @@
     /// <summary>
     /// 使用者顯示名稱（可用於 UI 顯示，優先於 Email）
     /// </summary>
-    public string UserName { get; init; } = string.Empty;
+    public string? UserName { get; init; } = string.Empty;
 
     /// <summary>
     /// 使用者狀態
