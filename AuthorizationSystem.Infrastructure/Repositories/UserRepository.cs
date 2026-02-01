@@ -52,5 +52,44 @@ public sealed class UserRepository(IDbConnectionFactory db) : IUserRepository
             UpdatedAt = now
         }, cancellationToken: ct));
     }
+
+    public async Task UpdateLoginSuccessAsync(Guid userId, DateTimeOffset now, CancellationToken ct)
+    {
+        const string sql = @"
+            UPDATE [dbo].[Users]
+            SET
+                FailedLoginCount = 0,
+                LockedUntil = NULL,
+                LastLoginAt = @Now,
+                UpdatedAt = @Now
+            WHERE Id = @UserId;";
+
+        using var conn = await db.CreateOpenConnectionAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(sql, new
+        {
+            UserId = userId,
+            Now = now
+        }, cancellationToken: ct));
+    }
+
+    public async Task IncreaseFailedLoginAsync(Guid userId, int newFailedCount, DateTimeOffset? lockedUntil, DateTimeOffset now, CancellationToken ct)
+    {
+        const string sql = @"
+            UPDATE [dbo].[Users]
+            SET
+                FailedLoginCount = @Failed,
+                LockedUntil = @LockedUntil,
+                UpdatedAt = @Now
+            WHERE Id = @UserId;";
+
+        using var conn = await db.CreateOpenConnectionAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(sql, new
+        {
+            UserId = userId,
+            Failed = newFailedCount,
+            LockedUntil = lockedUntil,
+            Now = now
+        }, cancellationToken: ct));
+    }
 }
 
