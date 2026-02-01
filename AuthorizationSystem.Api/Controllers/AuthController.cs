@@ -14,4 +14,14 @@ public class AuthController(IAuthService auth) : ControllerBase
         var result = await auth.RegisterAsync(request, ct);
         return CreatedAtAction(nameof(Register), new { id = result.UserId }, result);
     }
+
+    [HttpPost("login")]
+    public async Task<ActionResult<LoginResponse>> Login([FromBody] LoginRequest request, CancellationToken ct)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var ua = Request.Headers.UserAgent.ToString();
+
+        var result = await auth.LoginAsync(request, ip, ua, ct);
+        return Ok(result);
+    }
 }
