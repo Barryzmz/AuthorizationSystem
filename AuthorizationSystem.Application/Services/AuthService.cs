@@ -4,12 +4,14 @@ using AuthorizationSystem.Application.DTOs.Auth;
 using AuthorizationSystem.Application.Interfaces.Repositories;
 using AuthorizationSystem.Application.Interfaces.Services;
 using AuthorizationSystem.Application.Security.PasswordHasher;
+using AuthorizationSystem.Application.Security.Jwt;
 
 namespace AuthorizationSystem.Application.Services;
 
 public sealed class AuthService(
     IUserRepository users,
-    IPasswordHasher passwordHasher)
+    IPasswordHasher passwordHasher,
+    IJwtTokenService jwt)
     : IAuthService
 {
 
@@ -52,6 +54,59 @@ public sealed class AuthService(
 
         // 5) 回傳結果
         return new RegisterResponse(user.Id, user.Email, user.UserName);
+    }
+
+    public async Task<LoginResponse> LoginAsync(
+        LoginRequest request,
+        string? ip,
+        string? userAgent,
+        CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+        //var actor = DefaultActor;
+
+        var email = request.Email.Trim();
+
+        var user = await users.GetByEmailAsync(email, ct);
+        if (user is null)
+            throw new UnauthorizedAccessException("Incorrect account or password"); //帳號或密碼錯誤
+
+        // 可選：帳號狀態檢查
+        if (user.Status == 1)
+            throw new UnauthorizedAccessException("The account has been deactivated."); //帳號已停用
+        if (user.Status == 2 && user.LockedUntil is not null && user.LockedUntil > now)
+            throw new UnauthorizedAccessException("Your account is temporarily locked. Please try again later."); //帳號暫時被鎖定，請稍後再試
+
+        if (!passwordHasher.Verify(request.Password, user.PasswordHash))
+        {
+            // failed count + (示範) 5 次鎖 5 分鐘
+            var nextFailed = user.FailedLoginCount + 1;
+            DateTimeOffset? lockedUntil = null;
+
+            if (nextFailed >= 5)
+                lockedUntil = now.AddMinutes(5);
+
+            await users.IncreaseFailedLoginAsync(
+                userId: user.Id,
+                newFailedCount: nextFailed,
+                lockedUntil: lockedUntil,
+                now: now,
+                ct: ct);
+
+            throw new UnauthorizedAccessException("帳號或密碼錯誤");
+        }
+
+        await users.UpdateLoginSuccessAsync(
+            userId: user.Id,
+            now: now,
+            ct: ct);
+
+        var (accessToken, expiresIn) = jwt.CreateAccessToken(user, now);
+
+
+
+
+        return new LoginResponse(accessToken, expiresIn);
     }
 }
 

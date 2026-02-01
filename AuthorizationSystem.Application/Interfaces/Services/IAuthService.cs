@@ -9,6 +9,7 @@ namespace AuthorizationSystem.Application.Interfaces.Services
 {
     public interface IAuthService
     {
-        Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken ct);  
+        Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken ct);
+        Task<LoginResponse> LoginAsync(LoginRequest request, string? ip, string? userAgent, CancellationToken ct);
     }
 }
