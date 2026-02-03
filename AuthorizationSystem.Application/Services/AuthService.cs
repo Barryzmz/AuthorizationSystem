@@ -3,17 +3,20 @@
 using AuthorizationSystem.Application.DTOs.Auth;
 using AuthorizationSystem.Application.Interfaces.Repositories;
 using AuthorizationSystem.Application.Interfaces.Services;
-using AuthorizationSystem.Application.Security.PasswordHasher;
 using AuthorizationSystem.Application.Security.Jwt;
+using AuthorizationSystem.Application.Security.PasswordHasher;
+using AuthorizationSystem.Application.Security.Token;
 
 namespace AuthorizationSystem.Application.Services;
 
 public sealed class AuthService(
     IUserRepository users,
     IPasswordHasher passwordHasher,
+    IRefreshTokenRepository refreshTokens,
     IJwtTokenService jwt)
     : IAuthService
 {
+    private static readonly TimeSpan RefreshTokenLifetime = TimeSpan.FromDays(14);
 
     public async Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken ct)
     {
@@ -93,7 +96,7 @@ public sealed class AuthService(
                 now: now,
                 ct: ct);
 
-            throw new UnauthorizedAccessException("帳號或密碼錯誤");
+            throw new UnauthorizedAccessException("Incorrect account or password");
         }
 
         await users.UpdateLoginSuccessAsync(
@@ -103,10 +106,22 @@ public sealed class AuthService(
 
         var (accessToken, expiresIn) = jwt.CreateAccessToken(user, now);
 
+        // refresh token：回傳明文、DB 存 hash
+        var refreshPlain = TokenUtilities.GenerateSecureRandomToken(64);
+        var refreshHash = TokenUtilities.Sha256Base64(refreshPlain);
 
+        var rt = new RefreshToken
+        {
+            UserId = user.Id,
+            TokenHash = refreshHash,
+            CreatedAt = now,
+            ExpiresAt = now.Add(RefreshTokenLifetime),
+            CreatedByIp = ip,
+            UserAgent = userAgent
+        };
 
-
-        return new LoginResponse(accessToken, expiresIn);
+        await refreshTokens.InsertAsync(rt, now, ct);
+        return new LoginResponse(accessToken, expiresIn, refreshPlain);
     }
 }
 
