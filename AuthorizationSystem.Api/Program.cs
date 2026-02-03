@@ -21,7 +21,7 @@ builder.Services.AddSwaggerGen();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserRepository, UserRepository>();
 builder.Services.AddSingleton<IPasswordHasher, Pbkdf2PasswordHasher>();
-
+builder.Services.AddSingleton<IRefreshTokenRepository, RefreshTokenRepository>();
 
 // ===== Infrastructure 層服務註冊 =====
 var connectionString = builder.Configuration.GetConnectionString("Default")
