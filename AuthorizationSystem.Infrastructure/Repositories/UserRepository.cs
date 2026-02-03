@@ -21,6 +21,22 @@ public sealed class UserRepository(IDbConnectionFactory db) : IUserRepository
         return await conn.QuerySingleOrDefaultAsync<User>(
             new CommandDefinition(sql, new { Email = email.Trim() }, cancellationToken: ct));
     }
+
+    public async Task<User?> GetByIdAsync(Guid userId, CancellationToken ct)
+    {
+        const string sql = @"
+            SELECT TOP(1)
+                Id, Email, PasswordHash, DisplayName,
+                Status, FailedLoginCount, LockedUntil, LastLoginAt,
+                CreatedAt, UpdatedAt, CreatedBy, UpdatedBy
+            FROM [dbo].[Users]
+            WHERE Id = @Id;";
+
+        using var conn = await db.CreateOpenConnectionAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<User>(
+            new CommandDefinition(sql, new { Id = userId }, cancellationToken: ct));
+    }
+
     public async Task InsertAsync(User user, DateTimeOffset now, CancellationToken ct)
     {
         const string sql = @"
