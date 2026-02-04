@@ -26,9 +26,9 @@ public sealed class UserRepository(IDbConnectionFactory db) : IUserRepository
     {
         const string sql = @"
             SELECT TOP(1)
-                Id, Email, PasswordHash, DisplayName,
+                Id, Email, PasswordHash, UserName,
                 Status, FailedLoginCount, LockedUntil, LastLoginAt,
-                CreatedAt, UpdatedAt, CreatedBy, UpdatedBy
+                CreatedAt, UpdatedAt
             FROM [dbo].[Users]
             WHERE Id = @Id;";
 
