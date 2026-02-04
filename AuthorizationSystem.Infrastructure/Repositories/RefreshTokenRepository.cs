@@ -6,6 +6,20 @@ namespace AuthorizationSystem.Infrastructure.Repositories;
 
 public sealed class RefreshTokenRepository(IDbConnectionFactory db) : IRefreshTokenRepository
 {
+    public async Task<RefreshToken?> GetByTokenHashAsync(string tokenHash, CancellationToken ct)
+    {
+        const string sql = @"
+            SELECT TOP(1)
+                Id, UserId, TokenHash, CreatedAt, ExpiresAt,
+                RevokedAt, ReplacedByTokenHash, LastUsedAt,
+                CreatedByIp, UserAgent
+            FROM [dbo].[RefreshTokens]
+            WHERE TokenHash = @TokenHash;";
+
+        using var conn = await db.CreateOpenConnectionAsync(ct);
+        return await conn.QuerySingleOrDefaultAsync<RefreshToken>(
+            new CommandDefinition(sql, new { TokenHash = tokenHash }, cancellationToken: ct));
+    }
 
     public async Task<long> InsertAsync(RefreshToken token, DateTimeOffset now, CancellationToken ct)
     {
@@ -35,6 +49,29 @@ public sealed class RefreshTokenRepository(IDbConnectionFactory db) : IRefreshTo
             token.CreatedByIp,
             token.UserAgent,
             UpdatedAt = now
+        }, cancellationToken: ct));
+    }
+
+    public async Task RevokeAndReplaceAsync(long tokenId, DateTimeOffset revokedAt, string replacedByTokenHash, DateTimeOffset? lastUsedAt, string lastUsedBy,  DateTimeOffset now, CancellationToken ct)
+    {
+        const string sql = @"
+            UPDATE [dbo].[RefreshTokens]
+            SET
+                RevokedAt = @RevokedAt,
+                ReplacedByTokenHash = @ReplacedBy,
+                LastUsedAt = @LastUsedAt,
+                LastUsedBy = @LastUsedBy
+            WHERE Id = @Id;";
+
+        using var conn = await db.CreateOpenConnectionAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(sql, new
+        {
+            Id = tokenId,
+            RevokedAt = revokedAt,
+            ReplacedBy = replacedByTokenHash,
+            LastUsedAt = lastUsedAt,
+            LastUsedBy = lastUsedBy,
+            Now = now,
         }, cancellationToken: ct));
     }
 }

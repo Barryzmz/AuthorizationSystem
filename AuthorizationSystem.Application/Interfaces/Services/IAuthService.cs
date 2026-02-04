@@ -11,5 +11,6 @@ namespace AuthorizationSystem.Application.Interfaces.Services
     {
         Task<RegisterResponse> RegisterAsync(RegisterRequest request, CancellationToken ct);
         Task<LoginResponse> LoginAsync(LoginRequest request, string? ip, string? userAgent, CancellationToken ct);
+        Task<LoginResponse> RefreshAsync(RefreshRequest request, string? ip, string? userAgent, CancellationToken ct);
     }
 }

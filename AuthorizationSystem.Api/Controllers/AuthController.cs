@@ -24,4 +24,15 @@ public class AuthController(IAuthService auth) : ControllerBase
         var result = await auth.LoginAsync(request, ip, ua, ct);
         return Ok(result);
     }
+
+    [HttpPost("refresh")]
+    public async Task<ActionResult<LoginResponse>> Refresh([FromBody] RefreshRequest request, CancellationToken ct)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+        var ua = Request.Headers.UserAgent.ToString();
+
+        var result = await auth.RefreshAsync(request, ip, ua, ct);
+        return Ok(result);
+    }
+
 }

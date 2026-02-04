@@ -123,6 +123,61 @@ public sealed class AuthService(
         await refreshTokens.InsertAsync(rt, now, ct);
         return new LoginResponse(accessToken, expiresIn, refreshPlain);
     }
+
+    public async Task<LoginResponse> RefreshAsync(
+        RefreshRequest request,
+        string? ip,
+        string? userAgent,
+        CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        var incomingHash = TokenUtilities.Sha256Base64(request.RefreshToken);
+        var existing = await refreshTokens.GetByTokenHashAsync(incomingHash, ct);
+
+        if (existing is null)
+            throw new UnauthorizedAccessException("Refresh token 無效");
+
+        if (existing.IsRevoked)
+            throw new UnauthorizedAccessException("Refresh token 已失效");
+
+        if (existing.IsExpired(now))
+            throw new UnauthorizedAccessException("Refresh token 已過期");
+
+        var user = await users.GetByIdAsync(existing.UserId, ct);
+        if (user is null)
+            throw new UnauthorizedAccessException("使用者不存在");
+
+        // Rotate：產新 refresh
+        var newPlain = TokenUtilities.GenerateSecureRandomToken(64);
+        var newHash = TokenUtilities.Sha256Base64(newPlain);
+
+        // 先撤銷舊 token（並指向新 hash）
+        await refreshTokens.RevokeAndReplaceAsync(
+            tokenId: existing.Id,
+            revokedAt: now,
+            replacedByTokenHash: newHash,
+            lastUsedAt: now,
+            lastUsedBy: ip ?? existing.CreatedByIp,
+            now: now,
+            ct: ct);
+
+        // 再插入新 token（注意 UserId 要用原本的 userId）
+        var newRt = new RefreshToken
+        {
+            UserId = existing.UserId,
+            TokenHash = newHash,
+            CreatedAt = now,
+            ExpiresAt = now.Add(RefreshTokenLifetime),
+            CreatedByIp = ip ?? existing.CreatedByIp,
+            UserAgent = userAgent ?? existing.UserAgent
+        };
+
+        await refreshTokens.InsertAsync(newRt, now, ct);
+
+        var (accessToken, expiresIn) = jwt.CreateAccessToken(user, now);
+        return new LoginResponse(accessToken, expiresIn, newPlain);
+    }
 }
 
 
