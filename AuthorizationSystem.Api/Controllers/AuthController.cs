@@ -35,4 +35,12 @@ public class AuthController(IAuthService auth) : ControllerBase
         return Ok(result);
     }
 
+    [HttpPost("revoke")]
+    public async Task<IActionResult> Revoke([FromBody] RevokeRequest request, CancellationToken ct)
+    {
+        var ip = HttpContext.Connection.RemoteIpAddress?.ToString();
+
+        await auth.RevokeAsync(request, ip, ct);
+        return NoContent();
+    }
 }

@@ -178,6 +178,28 @@ public sealed class AuthService(
         var (accessToken, expiresIn) = jwt.CreateAccessToken(user, now);
         return new LoginResponse(accessToken, expiresIn, newPlain);
     }
+
+    public async Task RevokeAsync(RevokeRequest request, string? ip, CancellationToken ct)
+    {
+        var now = DateTimeOffset.UtcNow;
+
+        var hash = TokenUtilities.Sha256Base64(request.RefreshToken);
+        var existing = await refreshTokens.GetByTokenHashAsync(hash, ct);
+
+        // 安全起見：不論是否存在都回成功，避免被探測 token 是否有效
+        if (existing is null) return;
+
+        if (!existing.IsRevoked)
+        {
+            await refreshTokens.RevokeAsync(
+                tokenId: existing.Id,
+                revokedAt: now,
+                lastUsedAt: now,
+                lastUsedBy: ip ?? existing.CreatedByIp,
+                now: now,
+                ct: ct);
+        }
+    }
 }
 
 

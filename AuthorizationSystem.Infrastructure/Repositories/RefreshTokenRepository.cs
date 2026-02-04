@@ -52,7 +52,7 @@ public sealed class RefreshTokenRepository(IDbConnectionFactory db) : IRefreshTo
         }, cancellationToken: ct));
     }
 
-    public async Task RevokeAndReplaceAsync(long tokenId, DateTimeOffset revokedAt, string replacedByTokenHash, DateTimeOffset? lastUsedAt, string lastUsedBy,  DateTimeOffset now, CancellationToken ct)
+    public async Task RevokeAndReplaceAsync(long tokenId, DateTimeOffset revokedAt, string replacedByTokenHash, DateTimeOffset? lastUsedAt, string? lastUsedBy,  DateTimeOffset now, CancellationToken ct)
     {
         const string sql = @"
             UPDATE [dbo].[RefreshTokens]
@@ -69,6 +69,27 @@ public sealed class RefreshTokenRepository(IDbConnectionFactory db) : IRefreshTo
             Id = tokenId,
             RevokedAt = revokedAt,
             ReplacedBy = replacedByTokenHash,
+            LastUsedAt = lastUsedAt,
+            LastUsedBy = lastUsedBy,
+            Now = now,
+        }, cancellationToken: ct));
+    }
+
+    public async Task RevokeAsync(long tokenId, DateTimeOffset revokedAt, DateTimeOffset? lastUsedAt, string lastUsedBy, DateTimeOffset now, CancellationToken ct)
+    {
+        const string sql = @"
+            UPDATE [dbo].[RefreshTokens]
+            SET
+                RevokedAt = @RevokedAt,
+                LastUsedAt = @LastUsedAt,
+                LastUsedBy = @LastUsedBy
+            WHERE Id = @Id;";
+
+        using var conn = await db.CreateOpenConnectionAsync(ct);
+        await conn.ExecuteAsync(new CommandDefinition(sql, new
+        {
+            Id = tokenId,
+            RevokedAt = revokedAt,
             LastUsedAt = lastUsedAt,
             LastUsedBy = lastUsedBy,
             Now = now,
