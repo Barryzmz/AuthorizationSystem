@@ -106,6 +106,8 @@ public sealed class AuthService(
 
         var (accessToken, expiresIn) = jwt.CreateAccessToken(user, now);
 
+        await refreshTokens.RevokeAllActiveByUserAsync(user.Id, now, now, ip, ct);
+
         // refresh token：回傳明文、DB 存 hash
         var refreshPlain = TokenUtilities.GenerateSecureRandomToken(64);
         var refreshHash = TokenUtilities.Sha256Base64(refreshPlain);
